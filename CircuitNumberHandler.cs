@@ -1,4 +1,6 @@
-﻿using System.Text.Json;
+﻿using System.IO;
+using System.Text.Json;
+using dRofusClient.Systems;
 
 namespace CircuitNumberHandler;
 
@@ -16,12 +18,12 @@ public class CircuitNumberHandlerCommand : IRevitExtension<AssistantArgs>
 
         if (GoNoGo == 1)
         {
-            return Result.Text.Failed("Check selection.");
+            return Result.Text.Failed("Check selection, you need to select a singular electrical panel.");
         }
 
         if (GoNoGo == 2)
         {
-            return Result.Text.Failed("Check local circuit numbers, duplicates or blank values detected.");
+            return Result.Text.Failed("Check local circuit numbers; duplicates or blank values detected.");
         }
 
         if (GoNoGo == 4)
@@ -33,15 +35,26 @@ public class CircuitNumberHandlerCommand : IRevitExtension<AssistantArgs>
             {
                 try
                 {
-                    var client = new dRofusClientFactory().Create(document);
-                    var item = client.GetItem(11821);
+                    var dRofusId = Revit.GetDrofusId(uidoc, document);
 
-                    if (item == null)
+                    var client = new dRofusClientFactory().Create(document);
+                    var AllSystems = client.GetSystems(Query.List());
+
+                    if (AllSystems == null)
                     {
-                        return Result.Text.Failed("No item found in dRofus");
+                        return Result.Text.Failed("No systems found in dRofus");
                     }
 
-                    return Result.Text.Succeeded(item.ToString());
+                    var relevantSystems = AllSystems.Where(s => s.SystemComponentId.ToString() == dRofusId).ToList();
+
+                if (!relevantSystems.Any())
+                    {
+                    return Result.Text.Failed($"No systems found for system component with ID {dRofusId}");
+                    }
+
+                    var systemInfo = string.Join("\n", relevantSystems.Select(s => $"System: {s.Name} (Base Occurrence ID: {s.SystemComponentId}) (Serial number: {s.SerialNumber})"));
+
+                    return Result.Text.Succeeded(systemInfo);
                 }
 
                 catch (JsonException ex)

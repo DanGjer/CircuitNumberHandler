@@ -1,5 +1,7 @@
 
 
+using dRofusClient.Models;
+
 namespace CircuitNumberHandler
 {
     public class Revit
@@ -21,10 +23,10 @@ namespace CircuitNumberHandler
                     return 4;
                 }
                 foreach (ElectricalSystem circuit in circuits)
-                    {
-                        var CircNumber = circuit.LookupParameter("MC Circuit Number");
-                        ListOfCircNumbers.Add(CircNumber.AsString());
-                    }
+                {
+                    var CircNumber = circuit.LookupParameter("MC Circuit Number");
+                    ListOfCircNumbers.Add(CircNumber.AsString());
+                }
 
                 if (DuplicateChecker(ListOfCircNumbers) || BlankChecker(ListOfCircNumbers))
                     return 2;
@@ -42,6 +44,29 @@ namespace CircuitNumberHandler
         {
             bool BlankStatus = ListOfCircNumbers.Any(s => string.IsNullOrWhiteSpace(s));
             return BlankStatus;
+        }
+
+        public static string GetDrofusId(UIDocument uidoc, Document doc)
+        {
+            var selectedIds = uidoc.Selection.GetElementIds();
+            var panel = doc.GetElement(selectedIds.First()) as FamilyInstance;
+
+            var dRofusParam = panel.LookupParameter("drofus_occurrence_id");
+            if (dRofusParam == null)
+            {
+                throw new Exception("Parameter not found");
+            }
+
+            switch (dRofusParam.StorageType)
+            {
+                case StorageType.String:
+                    return dRofusParam.AsString();
+                case StorageType.Integer:
+                    return dRofusParam.AsInteger().ToString();
+                default:
+                    throw new Exception("Unexpected parameter type");
+            }
+            
         }
     }
 }
